@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Box-Ops Daily</title>
+<!-- ===== Settings: fill in your Supabase project (Dashboard → Project Settings → API) ===== -->
+<script>
+window.BOXOPS_CONFIG = {
+  SUPABASE_URL: 'https://YOUR-PROJECT-REF.supabase.co',   // Project URL
+  SUPABASE_ANON_KEY: 'YOUR-ANON-PUBLIC-KEY',               // anon public key (or publishable key) — never the service_role key
+  CHECK_EVERY_SECONDS: 60,                                 // how often open pages look for new data
+};
+</script>
+<style>
+:root {
+  --fg: #1f2937; --muted: #6b7280; --bg: #f6f7f9; --panel: #ffffff; --line: #e5e7eb;
+  --accent: #1f4e79; --accent-soft: #dce9f5; --warn: #b45309; --bad: #b91c1c; --ok: #15803d;
+  --radius: 8px;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans Myanmar", "Myanmar Text", Padauk, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 0; font-weight: 600; }
+h2 { font-size: 16px; margin: 0 0 4px; font-weight: 600; }
+h3 { font-size: 15px; margin: 18px 0 6px; font-weight: 600; }
+.sub { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lede { color: var(--muted); margin: 4px 0 0; }
+.lede b { color: var(--fg); }
+.btn { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; text-decoration: none; display: inline-block; }
+.btn:hover { background: var(--bg); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.outline { border-color: var(--fg); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg button { font: inherit; font-weight: 600; padding: 6px 22px; border: none; background: var(--panel); color: var(--muted); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-selected="true"] { background: var(--fg); color: #fff; }
+.tabname { padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-weight: 600; }
+.nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.nav button { font: inherit; padding: 8px 14px; border: none; background: none; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.nav button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.tile .l { font-size: 12px; color: var(--muted); }
+.tile .n { font-size: 28px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.num { text-align: right; }
+.zero { color: var(--muted); opacity: .5; }
+.sep { border-left: 1px solid var(--line); }
+.tot { font-weight: 600; background: var(--bg); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.grp-h { text-align: center; }
+tfoot td { font-weight: 600; border-top: 1px solid var(--muted); border-bottom: none; }
+.sr tbody tr { cursor: pointer; }
+.sr tbody tr:hover td, .sr tbody tr.on td { background: var(--accent-soft); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+select, input[type=search], input[type=text], input[type=url] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
+input[type=search] { flex: 1 1 220px; min-width: 0; }
+.count { font-size: 12px; color: var(--muted); }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); line-height: 18px; }
+.tag.poi { color: var(--warn); border-color: currentColor; }
+.muted { color: var(--muted); }
+.err { color: var(--bad); }
+.okmsg { color: var(--ok); font-size: 12px; }
+.et { font-size: 12px; }
+.et td, .et th { padding: 3px 8px; }
+.et tr.eh td { background: var(--bg); cursor: pointer; border-top: 1px solid var(--line); padding: 6px 8px; }
+.et tr.eh:hover td { background: var(--accent-soft); }
+.et tr.eh.on td { box-shadow: inset 3px 0 0 var(--fg); }
+.eh-name { font-weight: 600; font-size: 13px; }
+.eh-arrow { display: inline-block; width: 1em; color: var(--muted); }
+.eh-meta { color: var(--muted); margin-left: 8px; }
+.eh-stats { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; vertical-align: middle; }
+.ind { padding-left: 24px !important; }
+.cpe-id { font-weight: 600; }
+.tasks tr.grp td { background: var(--bg); font-weight: 600; padding-top: 8px; }
+.tasks tr.grp .gm { font-weight: 400; color: var(--muted); margin-left: 8px; }
+.form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); max-width: 640px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.form input { width: 100%; }
+[hidden] { display: none !important; }
+.sync-btn { font-weight: 600; }
+.sync-btn[disabled] { opacity: .6; cursor: progress; }
+.load-err { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius); background: #fde8e8; color: var(--bad); font-weight: 600; }
+.empty-note { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius); background: #fdf2e1; color: var(--warn); font-weight: 600; }
+/* Scheduling summary */
+.sc td, .sc th { padding: 5px 8px; }
+.sc tr.sub td { font-weight: 600; background: var(--bg); }
+.sc tr.grand td { font-weight: 700; background: var(--accent-soft); border-top: 1px solid var(--muted); }
+.sc td.lvl2 { padding-left: 22px; }
+.flag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; line-height: 18px; margin: 1px 4px 1px 0; white-space: nowrap; }
+.flag.red { background: #fde8e8; color: var(--bad); }
+.flag.amber { background: #fdf2e1; color: var(--warn); }
+.flag.blue { background: var(--accent-soft); color: var(--accent); }
+.att-card { border-left: 4px solid var(--warn); }
+.att-group { margin: 2px 0; border-bottom: 1px solid var(--line); padding: 2px 0 4px; }
+.att-group summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
+.att-group summary:hover { color: var(--accent); }
+.att-group[open] summary { margin-bottom: 4px; }
+.att-group ul { margin: 0; padding-left: 20px; }
+.att-group li { line-height: 1.7; }
+.att-none { color: var(--ok); }
+/* Manual */
+.manual { max-width: 860px; }
+.manual h2 { font-size: 20px; margin-bottom: 8px; }
+.manual h3 { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.manual p, .manual li { line-height: 1.7; }
+.manual ol, .manual ul { padding-left: 22px; }
+.manual .note { background: var(--accent-soft); border-radius: var(--radius); padding: 10px 14px; margin: 10px 0; }
+.manual code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.manual table td, .manual table th { white-space: normal; vertical-align: top; }
+.manual [lang="my"] { line-height: 1.9; }
+@media print { .nav, .filters, .no-print { display: none !important; } body { background: #fff; } .card { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Box-Ops Daily</h1>
+    <p class="lede">Schedule for <b id="k-date">—</b>: <b id="k-tasks2">—</b> tasks across <b id="k-groups2">—</b> engineer groups and <b id="k-sr2">—</b> showrooms.</p>
+    <div class="row" style="margin-top:10px">
+      <div class="seg" role="tablist" aria-label="Region">
+        <button type="button" data-sheet="R1" aria-selected="true">R1</button>
+        <button type="button" data-sheet="R2" aria-selected="false">R2</button>
+      </div>
+      <span>Sheet tab: <span class="tabname" id="tab-name">—</span></span>
+      <a class="btn outline" id="sheet-link" href="#" target="_blank" rel="noopener noreferrer">Open sheet ↗</a>
+      <button class="btn no-print" id="edit-btn" type="button">Edit link &amp; tab</button>
+      <button class="btn no-print sync-btn" id="sync-btn" type="button">🔄 Refresh data</button>
+      <span class="count" id="sync-status">Loading…</span>
+      <button class="btn primary no-print" id="report-btn" type="button">⬇ Generate Excel report</button>
+      <span class="okmsg" id="report-msg"></span>
+    </div>
+    <form class="form no-print" id="pw-form" hidden autocomplete="off">
+      <label>Password for the Excel report <input type="password" id="pw-in" autocomplete="off"></label>
+      <div class="row">
+        <button class="btn primary" type="submit">Unlock &amp; download</button>
+        <button class="btn" type="button" id="pw-cancel">Cancel</button>
+        <span class="err" id="pw-wrong" hidden>Wrong password.</span>
+      </div>
+    </form>
+    <p class="empty-note" id="empty-note" hidden></p>
+    <p class="load-err" id="load-err" hidden></p>
+    <form class="form no-print" id="edit-form" hidden>
+      <label>Sheet tab name <input type="text" id="in-tab"></label>
+      <label>Sheet link <input type="url" id="in-url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+      <div class="row">
+        <button class="btn primary" type="submit">Save</button>
+        <button class="btn" type="button" id="edit-cancel">Cancel</button>
+        <button class="btn" type="button" id="edit-reset">Reset to default</button>
+        <span class="err" id="edit-err" hidden>The link must start with https://</span>
+      </div>
+      <span class="count">Saved in this browser only.</span>
+    </form>
+  </header>
+
+  <nav class="nav no-print" role="tablist">
+    <button type="button" data-page="portal" aria-selected="true">For Finance</button>
+    <button type="button" data-page="sched" aria-selected="false">Scheduling Summary</button>
+    <button type="button" data-page="manual" aria-selected="false">User manual</button>
+  </nav>
+
+  <main id="page-portal" style="display:flex;flex-direction:column;gap:16px">
+    <section class="tiles">
+      <div class="card tile"><div class="l">Total tasks</div><div class="n" id="k-tasks">—</div></div>
+      <div class="card tile"><div class="l">Tickets</div><div class="n" id="k-tickets">—</div></div>
+      <div class="card tile"><div class="l">POI</div><div class="n" id="k-poi">—</div></div>
+      <div class="card tile"><div class="l">Engineers</div><div class="n" id="k-eng">—</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Summary by showroom</h2>
+      <p class="sub">CPE ID types are counted by the letters at the start of each CPE ID. Every POI counts as 2G (Service Area has G2 Net) or 5G. Total is all of these; No CPE is tickets with no CPE ID. Click a showroom to filter the page.</p>
+      <div class="scroll"><table class="sr"><thead id="sr-head"></thead><tbody id="sr-body"></tbody><tfoot id="sr-foot"></tfoot></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Engineers by showroom</h2>
+      <p class="sub">Pick a showroom, then click an engineer's row to open or close their CPE IDs.</p>
+      <div class="filters">
+        <select class="sel-showroom" aria-label="Showroom"></select>
+        <span class="count" id="eng-count">—</span>
+        <button class="btn" type="button" id="expand-all">Expand all</button>
+        <button class="btn" type="button" id="collapse-all">Collapse all</button>
+      </div>
+      <div class="scroll">
+        <table class="et">
+          <thead><tr><th>Engineer / Type</th><th>CPE ID</th><th>Bandwidth</th><th>Service Area</th><th>Installation Type</th></tr></thead>
+          <tbody id="eng-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="task-list">
+      <h2>Tasks by engineer group</h2>
+      <p class="sub">Each block is one engineer's group of tasks, as separated by the blank rows in the sheet.</p>
+      <div class="filters">
+        <select class="sel-showroom" aria-label="Showroom"></select>
+        <select id="sel-region" aria-label="Region"></select>
+        <input type="search" id="q" placeholder="Search engineer, CPE ID, ticket, township…" aria-label="Search">
+        <button class="btn" type="button" id="clear">Clear</button>
+        <span class="count" id="shown">—</span>
+      </div>
+      <div class="scroll">
+        <table class="tasks">
+          <thead><tr><th>Date</th><th>Township code</th><th>Township</th><th>Region</th><th>City</th><th>CPE ID</th><th>Ticket / POI</th><th>Bandwidth</th><th>Service Area</th><th>Installation Type</th><th>Showroom</th><th>Engineer</th></tr></thead>
+          <tbody id="task-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <p class="count">Data: the Next Day tabs of [R1-YGN]-LAN Master Planning Sheet and [R2_YGN]-LAN Master Planning Sheet. Read automatically every 15 minutes from 3:45 PM to 5:00 PM (Yangon), and whenever someone clicks Refresh data. <span id="foot-sync"></span></p>
+  </main>
+
+  <main id="page-sched" hidden style="display:flex;flex-direction:column;gap:16px">
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2>Scheduling Summary</h2>
+          <p class="sub" style="margin:0">Workload by region, showroom (SR) and township. Averages are per engineer working in that row.</p>
+        </div>
+        <div class="seg" role="tablist" aria-label="Scope">
+          <button type="button" data-scope="ALL" aria-selected="true">R1 + R2</button>
+          <button type="button" data-scope="R1" aria-selected="false">R1</button>
+          <button type="button" data-scope="R2" aria-selected="false">R2</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="tiles" id="sc-tiles"></section>
+
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Workload by <span id="sc-by-label">region</span></h2>
+        <div class="seg" role="tablist" aria-label="Group by">
+          <button type="button" data-by="region" aria-selected="true">Region</button>
+          <button type="button" data-by="sr" aria-selected="false">Showroom (SR)</button>
+          <button type="button" data-by="ts" aria-selected="false">Township</button>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:6px">Pick Region, Showroom (SR) or Township to change the rows.</p>
+      <div class="scroll"><table class="sc"><thead class="sc-head"></thead><tbody id="sc-by"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Category summary</h2>
+      <p class="sub">From column F (Category).</p>
+      <div class="scroll"><table class="sc"><thead><tr><th>Category</th><th class="num">Tasks</th><th class="num">Tickets</th><th class="num">POI</th><th class="num">POI %</th><th class="num">% of tasks</th><th class="num">Engineers</th></tr></thead><tbody id="sc-cat"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Box summary</h2>
+      <p class="sub">From column M (Box Name). Boxes = different box names. Averages count only tasks that have a box name.</p>
+      <div class="scroll"><table class="sc"><thead><tr><th>Region</th><th class="num">Tasks</th><th class="num">Tasks with box</th><th class="num">Boxes</th><th class="num">Avg boxes / task</th><th class="num">Avg tasks / box</th><th class="num">Boxes with 2+ tasks</th><th class="num">No box name</th></tr></thead><tbody id="sc-box"></tbody></table></div>
+    </section>
+
+    <section class="card att-card">
+      <h2>Scheduling feedback</h2>
+      <p class="sub" id="sc-rules"></p>
+      <div id="sc-att"></div>
+    </section>
+  </main>
+
+  <main id="page-manual" hidden>
+    <section class="card manual">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">User manual</h2>
+        <div class="seg" role="tablist" aria-label="Language">
+          <button type="button" data-lang="en" aria-selected="true">English</button>
+          <button type="button" data-lang="my" aria-selected="false">မြန်မာ</button>
+        </div>
+      </div>
+
+      <div id="man-en" lang="en">
+        <h3>1. What this portal is</h3>
+        <p>The Box-Ops Daily shows the day's LAN schedule from the Master Planning Sheets for two regions: <b>R1</b> ([R1-YGN]-LAN Master Planning Sheet) and <b>R2</b> ([R2_YGN]-LAN Master Planning Sheet). It summarises tasks by showroom and by engineer, counts CPE ID types, and makes an Excel report.</p>
+        <p><b>Where the data comes from:</b> the <b>Next Day</b> tab of both sheets is read automatically <b>every 15 minutes from 3:45 PM to 5:00 PM</b> (Yangon time: 3:45, 4:00, 4:15, 4:30, 4:45 and 5:00). The time of the last update is shown next to the <b>🔄 Refresh data</b> button.</p>
+        <ul>
+          <li><b>🔄 Refresh data</b> reads the sheets again straight away, at any time of day. It can run once a minute; if someone just refreshed, the page says so.</li>
+          <li>Open pages check for new data every minute, so everyone sees the update without reloading.</li>
+          <li>No login is needed. Anyone with the page address can see it, so share the address only with your team.</li>
+        </ul>
+
+        <h3>2. Choosing a region</h3>
+        <ol>
+          <li>At the top, click <b>R1</b> or <b>R2</b>.</li>
+          <li>Every section of the page changes to that region. Filters are cleared when you switch.</li>
+        </ol>
+
+        <h3>3. Sheet tab and sheet link</h3>
+        <ul>
+          <li><b>Sheet tab</b> shows the name of the sheet tab the data comes from: <code>Next Day</code> for both R1 and R2.</li>
+          <li><b>Open sheet ↗</b> opens that region's Google Sheet in a new browser tab.</li>
+          <li>To change them, click <b>Edit link &amp; tab</b>, type the new tab name, paste the new link (it must start with <code>https://</code>) and click <b>Save</b>. <b>Reset to default</b> brings back the original values.</li>
+        </ul>
+        <div class="note">Changes to the link and tab name are saved in your own browser only. Other people will still see the defaults. They do not change where the data is read from: the automatic update always reads the <b>Next Day</b> tab.</div>
+
+        <h3>4. Key figures</h3>
+        <p>The four boxes show the region's <b>Total tasks</b>, <b>Tickets</b> (task numbers like <code>Dec26-TKT-…</code>), <b>POI</b> (task numbers starting with <code>POI-</code>) and <b>Engineers</b>.</p>
+
+        <h3>5. Summary by showroom</h3>
+        <table>
+          <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td>Showroom</td><td>Column AI (SR Name) of the sheet</td></tr>
+            <tr><td>Tasks / Tickets / POI</td><td>How many tasks, tickets and POI the showroom has</td></tr>
+            <tr><td>Engineers</td><td>Number of different engineers (column AK)</td></tr>
+            <tr><td>Groups</td><td>Number of engineer task groups. In the sheet a blank row separates each group of 4–5 tasks.</td></tr>
+            <tr><td>CPE ID types (CJ, FFG, LCF, CF…, 5G, 2G)</td><td>Tasks counted by the letters at the start of the CPE ID (column O). For example <code>FFG033729</code> counts as FFG. Every <b>POI</b> counts as <b>2G</b> if its Service Area (column J) has “G2 Net”, otherwise <b>5G</b>, even when it has a CPE ID. Tickets count by their CPE ID letters.</td></tr>
+            <tr><td>Total</td><td>All tasks with a CPE type, including 5G and 2G</td></tr>
+            <tr><td>No CPE</td><td>Tickets with no CPE ID in the sheet. Total + No CPE = Tasks.</td></tr>
+          </tbody>
+        </table>
+        <p>The bottom <b>Total</b> row adds up all showrooms. Click a showroom row to filter the Engineers and Tasks sections; click it again to remove the filter.</p>
+
+        <h3>6. Engineers by showroom</h3>
+        <ol>
+          <li>Pick a showroom in the drop-down (or leave <b>All showrooms</b>).</li>
+          <li>Each engineer has one line with their township code, showroom, region, and tags for ticket count, POI count and CPE types.</li>
+          <li>Click the engineer's line to open or close it. Under it, each task shows the Ticket/POI tag, <b>CPE ID</b>, <b>Bandwidth</b> (column I), <b>Service Area</b> (column J) and <b>Installation Type</b> (column K).</li>
+          <li><b>Expand all</b> opens every engineer; <b>Collapse all</b> closes them so the list is short.</li>
+          <li>The <b>Task list</b> button on an engineer's line jumps to the task table showing only that engineer.</li>
+        </ol>
+
+        <h3>7. Tasks by engineer group</h3>
+        <ul>
+          <li>Shows every task, grouped the same way as the sheet (one block per engineer group).</li>
+          <li>Filter by showroom or region, or type in the search box (engineer, CPE ID, ticket number, township, bandwidth…).</li>
+          <li><b>Clear</b> removes all filters.</li>
+        </ul>
+
+        <h3>8. Scheduling Summary</h3>
+        <p>Open the <b>Scheduling Summary</b> tab (next to <b>For Finance</b>). Use <b>R1 + R2</b>, <b>R1</b> or <b>R2</b> at the top right of the tab to choose what is counted.</p>
+        <ul>
+          <li><b>Top boxes</b> – total tickets, total POI, POI %, engineers, average tasks per engineer and average POI per engineer.</li>
+          <li><b>Workload by region / showroom (SR) / township</b> – one table. Click <b>Region</b>, <b>Showroom (SR)</b> or <b>Township</b> to change the rows. Each row shows Tasks, Tickets, POI, POI %, Engineers, average tasks, tickets and POI per engineer, tickets per POI, and attention tags.</li>
+          <li><b>Category summary</b> – tasks by Category (column F), with POI % and share of all tasks.</li>
+          <li><b>Box summary</b> – from Box Name (column M): number of boxes, average boxes per task, average tasks per box, boxes with 2 or more tasks and tasks with no box name.</li>
+          <li><b>Scheduling feedback</b> – a list of titles of things to check. Click a title to see the details: engineers with 6 or more tasks, engineers with 2 or fewer tasks, showrooms and townships with high load (more than 4.5 tasks per engineer) or a high POI share (40% or more), tickets with no CPE ID, boxes with 3 or more tasks (possible box problem), tasks with no box name and tasks with no engineer.</li>
+        </ul>
+
+        <h3>9. Excel report</h3>
+        <ol>
+          <li>Choose R1 or R2.</li>
+          <li>Click <b>⬇ Generate Excel report</b>, type the report password and click <b>Unlock &amp; download</b> (the password is asked once each time the file is opened). The file <code>Box-Ops Daily report R1 18-Dec-2026.xlsx</code> (or R2) downloads.</li>
+        </ol>
+        <p>The workbook has four sheets:</p>
+        <ul>
+          <li><b>Summary</b> – key figures, summary by showroom with CPE types and totals, and summary by region.</li>
+          <li><b>By engineer</b> – engineers grouped by showroom with a subtotal per showroom and a grand total.</li>
+          <li><b>CPE list</b> – every CPE ID with engineer, type, bandwidth, service area and installation type, with filters.</li>
+          <li><b>All tasks</b> – the full task list with filters.</li>
+        </ul>
+        <div class="note">Totals in the workbook are Excel formulas, so they update if you change a number in the file.</div>
+
+        <h3>10. How the data is read from the sheet</h3>
+        <table>
+          <tbody>
+            <tr><td>Date</td><td>Column A</td></tr>
+            <tr><td>Township code</td><td>The header row above each group in column A (e.g. <code>NAY(1A1)</code> in R1, <code>1C1</code> in R2). A group without its own header row takes the nearest code above it.</td></tr>
+            <tr><td>Ticket / POI</td><td>Column C</td></tr>
+            <tr><td>Category</td><td>Column F</td></tr>
+            <tr><td>Box Name</td><td>Column M</td></tr>
+            <tr><td>Bandwidth / Service Area / Installation Type</td><td>Columns I / J / K</td></tr>
+            <tr><td>CPE ID</td><td>Column O</td></tr>
+            <tr><td>Township</td><td>Column T</td></tr>
+            <tr><td>Showroom / Engineer</td><td>Columns AI / AK</td></tr>
+            <tr><td>Region / City</td><td>Columns AR / AS</td></tr>
+          </tbody>
+        </table>
+        <p>Rows with no task number in column C (for example empty placeholder rows) are not counted.</p>
+      </div>
+
+      <div id="man-my" lang="my" hidden>
+        <h3>၁။ ဤ Portal အကြောင်း</h3>
+        <p>Box-Ops Daily သည် Region နှစ်ခုဖြစ်သော <b>R1</b> ([R1-YGN]-LAN Master Planning Sheet) နှင့် <b>R2</b> ([R2_YGN]-LAN Master Planning Sheet) တို့၏ နေ့စဉ် LAN လုပ်ငန်းစဉ်ကို ပြသပေးပါသည်။ Showroom အလိုက်၊ Engineer အလိုက် task များကို အနှစ်ချုပ်ပြပြီး CPE ID အမျိုးအစားများကို ရေတွက်ပေးကာ Excel report ကိုလည်း ထုတ်ပေးနိုင်ပါသည်။</p>
+        <p><b>Data ရယူပုံ</b> – Sheet နှစ်ခုလုံး၏ <b>Next Day</b> tab ကို <b>ညနေ ၃:၄၅ မှ ၅:၀၀ အထိ ၁၅ မိနစ်တစ်ကြိမ်</b> (ရန်ကုန်စံတော်ချိန် ၃:၄၅၊ ၄:၀၀၊ ၄:၁၅၊ ၄:၃၀၊ ၄:၄၅ နှင့် ၅:၀၀) အလိုအလျောက် ဖတ်ယူပါသည်။ နောက်ဆုံး update ဖြစ်ခဲ့သည့်အချိန်ကို <b>🔄 Refresh data</b> ခလုတ်၏ ဘေးတွင် ပြပါသည်။</p>
+        <ul>
+          <li><b>🔄 Refresh data</b> ကို နှိပ်လျှင် မည်သည့်အချိန်တွင်မဆို sheet များကို ချက်ချင်း ပြန်ဖတ်ပေးပါမည်။ တစ်မိနစ်လျှင် တစ်ကြိမ်သာ run နိုင်ပြီး တစ်စုံတစ်ယောက်က မကြာသေးမီက refresh လုပ်ထားလျှင် စာမျက်နှာက ပြောပြပါမည်။</li>
+          <li>ဖွင့်ထားသော စာမျက်နှာများသည် တစ်မိနစ်တစ်ကြိမ် data အသစ်ကို စစ်ဆေးသဖြင့် reload မလုပ်ဘဲ update ကို မြင်ရပါမည်။</li>
+          <li>Login မလိုပါ။ စာမျက်နှာ လိပ်စာရှိသူတိုင်း ကြည့်နိုင်သဖြင့် လိပ်စာကို သင့်အဖွဲ့ဝင်များနှင့်သာ မျှဝေပါ။</li>
+        </ul>
+
+        <h3>၂။ Region ရွေးချယ်ခြင်း</h3>
+        <ol>
+          <li>အပေါ်ဆုံးရှိ <b>R1</b> သို့မဟုတ် <b>R2</b> ကို နှိပ်ပါ။</li>
+          <li>စာမျက်နှာ၏ အပိုင်းအားလုံး ထို Region သို့ ပြောင်းသွားပါမည်။ Region ပြောင်းသည့်အခါ Filter များ ပျက်သွားပါမည်။</li>
+        </ol>
+
+        <h3>၃။ Sheet tab နှင့် Sheet link</h3>
+        <ul>
+          <li><b>Sheet tab</b> တွင် data ယူထားသော tab အမည်ကို ပြပါသည် – R1 နှင့် R2 နှစ်ခုလုံးအတွက် <code>Next Day</code> ဖြစ်ပါသည်။</li>
+          <li><b>Open sheet ↗</b> ကို နှိပ်လျှင် ထို Region ၏ Google Sheet ကို browser tab အသစ်တွင် ဖွင့်ပေးပါမည်။</li>
+          <li>ပြောင်းလိုပါက <b>Edit link &amp; tab</b> ကို နှိပ်ပြီး tab အမည်အသစ်ရိုက်ပါ၊ link အသစ်ကို ထည့်ပါ (<code>https://</code> ဖြင့် စရပါမည်)၊ ထို့နောက် <b>Save</b> ကို နှိပ်ပါ။ မူလအတိုင်း ပြန်ထားလိုပါက <b>Reset to default</b> ကို နှိပ်ပါ။</li>
+        </ul>
+        <div class="note">Link နှင့် tab အမည် ပြောင်းလဲမှုများကို သင်၏ browser တွင်သာ သိမ်းဆည်းပါသည်။ အခြားသူများမှာ မူလတန်ဖိုးများကိုသာ မြင်ရပါမည်။ Data ဖတ်ယူသည့်နေရာကို မပြောင်းလဲပါ – အလိုအလျောက် update သည် <b>Next Day</b> tab ကိုသာ အမြဲ ဖတ်ပါသည်။</div>
+
+        <h3>၄။ အဓိက ကိန်းဂဏန်းများ</h3>
+        <p>အကွက်လေးကွက်တွင် Region ၏ <b>Total tasks</b> (task စုစုပေါင်း)၊ <b>Tickets</b> (<code>Dec26-TKT-…</code> ကဲ့သို့ task နံပါတ်များ)၊ <b>POI</b> (<code>POI-</code> ဖြင့်စသော task နံပါတ်များ) နှင့် <b>Engineers</b> (Engineer အရေအတွက်) ကို ပြပါသည်။</p>
+
+        <h3>၅။ Showroom အလိုက် အနှစ်ချုပ် (Summary by showroom)</h3>
+        <table>
+          <thead><tr><th>Column</th><th>အဓိပ္ပာယ်</th></tr></thead>
+          <tbody>
+            <tr><td>Showroom</td><td>Sheet ၏ Column AI (SR Name)</td></tr>
+            <tr><td>Tasks / Tickets / POI</td><td>Showroom တစ်ခုစီ၏ task၊ ticket နှင့် POI အရေအတွက်</td></tr>
+            <tr><td>Engineers</td><td>Engineer အရေအတွက် (Column AK)</td></tr>
+            <tr><td>Groups</td><td>Engineer task အုပ်စု အရေအတွက်။ Sheet တွင် task ၄–၅ ခုပါသော အုပ်စုတစ်ခုစီကို အလွတ်တန်း (blank row) ဖြင့် ခွဲထားပါသည်။</td></tr>
+            <tr><td>CPE ID types (CJ, FFG, LCF, CF…, 5G, 2G)</td><td>CPE ID (Column O) ၏ ရှေ့ဆုံးစာလုံးများအလိုက် ရေတွက်ထားပါသည်။ ဥပမာ <code>FFG033729</code> ကို FFG အဖြစ် ရေတွက်ပါသည်။ <b>POI</b> အားလုံးကို (CPE ID ပါသည်ဖြစ်စေ မပါသည်ဖြစ်စေ) Service Area (Column J) တွင် “G2 Net” ပါလျှင် <b>2G</b>၊ မပါလျှင် <b>5G</b> အဖြစ် ရေတွက်ပါသည်။ Ticket များကို CPE ID ၏ ရှေ့စာလုံးများအလိုက် ရေတွက်ပါသည်။</td></tr>
+            <tr><td>Total</td><td>CPE အမျိုးအစား (5G နှင့် 2G အပါအဝင်) ရှိသော task အားလုံး</td></tr>
+            <tr><td>No CPE</td><td>Sheet တွင် CPE ID မပါသော ticket များ။ Total + No CPE = Tasks ဖြစ်ပါသည်။</td></tr>
+          </tbody>
+        </table>
+        <p>အောက်ဆုံး <b>Total</b> တန်းသည် Showroom အားလုံး၏ ပေါင်းလဒ်ဖြစ်ပါသည်။ Showroom တန်းတစ်ခုကို နှိပ်လျှင် Engineers နှင့် Tasks အပိုင်းများကို ထို Showroom ဖြင့် filter လုပ်ပေးပါမည်။ ထပ်နှိပ်လျှင် filter ပြန်ဖြုတ်ပါမည်။</p>
+
+        <h3>၆။ Showroom အလိုက် Engineer များ (Engineers by showroom)</h3>
+        <ol>
+          <li>Drop-down တွင် Showroom တစ်ခုကို ရွေးပါ (သို့မဟုတ် <b>All showrooms</b> အတိုင်း ထားပါ)။</li>
+          <li>Engineer တစ်ဦးစီအတွက် တစ်တန်းစီရှိပြီး township code၊ showroom၊ region နှင့် ticket အရေအတွက်၊ POI အရေအတွက်၊ CPE အမျိုးအစား tag များကို ပြပါသည်။</li>
+          <li>Engineer တန်းကို နှိပ်လျှင် ဖွင့်/ပိတ် လုပ်နိုင်ပါသည်။ ဖွင့်ထားလျှင် task တစ်ခုစီ၏ Ticket/POI tag၊ <b>CPE ID</b>၊ <b>Bandwidth</b> (Column I)၊ <b>Service Area</b> (Column J) နှင့် <b>Installation Type</b> (Column K) ကို မြင်ရပါမည်။</li>
+          <li><b>Expand all</b> သည် Engineer အားလုံးကို ဖွင့်ပေးပြီး <b>Collapse all</b> သည် အားလုံးကို ပိတ်ပေးသဖြင့် စာရင်းတိုသွားပါမည်။</li>
+          <li>Engineer တန်းပေါ်ရှိ <b>Task list</b> ခလုတ်ကို နှိပ်လျှင် ထို Engineer ၏ task များကိုသာ task ဇယားတွင် ပြပေးပါမည်။</li>
+        </ol>
+
+        <h3>၇။ Engineer အုပ်စုအလိုက် Task များ (Tasks by engineer group)</h3>
+        <ul>
+          <li>Task အားလုံးကို Sheet ထဲကအတိုင်း အုပ်စုလိုက် (Engineer အုပ်စုတစ်ခုလျှင် block တစ်ခု) ပြပါသည်။</li>
+          <li>Showroom သို့မဟုတ် Region ဖြင့် filter လုပ်နိုင်ပြီး search box တွင် engineer အမည်၊ CPE ID၊ ticket နံပါတ်၊ township၊ bandwidth စသည်ဖြင့် ရှာနိုင်ပါသည်။</li>
+          <li><b>Clear</b> ကို နှိပ်လျှင် filter အားလုံး ပျက်သွားပါမည်။</li>
+        </ul>
+
+        <h3>၈။ Scheduling Summary</h3>
+        <p><b>Scheduling Summary</b> tab (<b>For Finance</b> ၏ ဘေးတွင်) ကို ဖွင့်ပါ။ Tab ၏ ညာဘက်အပေါ်ရှိ <b>R1 + R2</b>၊ <b>R1</b> သို့မဟုတ် <b>R2</b> ဖြင့် ရေတွက်မည့် region ကို ရွေးပါ။</p>
+        <ul>
+          <li><b>အပေါ်ဆုံး အကွက်များ</b> – ticket စုစုပေါင်း၊ POI စုစုပေါင်း၊ POI %၊ engineer အရေအတွက်၊ engineer တစ်ဦးချင်း ပျမ်းမျှ task နှင့် ပျမ်းမျှ POI။</li>
+          <li><b>Workload by region / showroom (SR) / township</b> – ဇယားတစ်ခုတည်း ဖြစ်ပါသည်။ <b>Region</b>၊ <b>Showroom (SR)</b> သို့မဟုတ် <b>Township</b> ကို နှိပ်၍ တန်းများကို ပြောင်းနိုင်ပါသည်။ တန်းတစ်ခုစီတွင် Tasks၊ Tickets၊ POI၊ POI %၊ Engineers၊ engineer တစ်ဦးချင်း ပျမ်းမျှ task / ticket / POI၊ POI တစ်ခုလျှင် ticket အရေအတွက် နှင့် သတိပြုရန် tag များကို ပြပါသည်။</li>
+          <li><b>Category summary</b> – Category (Column F) အလိုက် task များ၊ POI % နှင့် task စုစုပေါင်းတွင် ပါဝင်သည့် %။</li>
+          <li><b>Box summary</b> – Box Name (Column M) မှ – box အရေအတွက်၊ task တစ်ခုလျှင် ပျမ်းမျှ box၊ box တစ်ခုလျှင် ပျမ်းမျှ task၊ task ၂ ခုနှင့်အထက်ရှိသော box အရေအတွက် နှင့် box အမည်မပါသော task များ။</li>
+          <li><b>Scheduling feedback</b> – စစ်ဆေးရန် ခေါင်းစဉ်များ စာရင်း ဖြစ်ပါသည်။ ခေါင်းစဉ်ကို နှိပ်လျှင် အသေးစိတ်ကို မြင်ရပါမည် – task ၆ ခုနှင့်အထက်ရှိသော engineer များ၊ task ၂ ခုနှင့်အောက်သာရှိသော engineer များ၊ engineer တစ်ဦးလျှင် task ၄.၅ ခုထက်များသော သို့မဟုတ် POI ၄၀% နှင့်အထက်ရှိသော showroom နှင့် township များ၊ CPE ID မပါသော ticket များ၊ task ၃ ခုနှင့်အထက်ရှိသော box များ (box ပြဿနာ ဖြစ်နိုင်)၊ box အမည်မပါသော task များ နှင့် engineer မပါသော task များ။</li>
+        </ul>
+
+        <h3>၉။ Excel report ထုတ်ခြင်း</h3>
+        <ol>
+          <li>R1 သို့မဟုတ် R2 ကို ရွေးပါ။</li>
+          <li><b>⬇ Generate Excel report</b> ကို နှိပ်ပြီး report password ကို ရိုက်ထည့်ကာ <b>Unlock &amp; download</b> ကို နှိပ်ပါ (ဖိုင်ကို ဖွင့်တိုင်း password တစ်ကြိမ် မေးပါမည်)။ <code>Box-Ops Daily report R1 18-Dec-2026.xlsx</code> (သို့မဟုတ် R2) ဖိုင် download ဆွဲပေးပါမည်။</li>
+        </ol>
+        <p>Workbook တွင် sheet လေးခု ပါဝင်ပါသည် –</p>
+        <ul>
+          <li><b>Summary</b> – အဓိက ကိန်းဂဏန်းများ၊ CPE အမျိုးအစားနှင့် စုစုပေါင်းများပါသော Showroom အလိုက် အနှစ်ချုပ်၊ Region အလိုက် အနှစ်ချုပ်။</li>
+          <li><b>By engineer</b> – Showroom အလိုက် အုပ်စုဖွဲ့ထားသော Engineer များ၊ Showroom တစ်ခုစီ၏ subtotal နှင့် grand total။</li>
+          <li><b>CPE list</b> – CPE ID တစ်ခုစီနှင့် engineer၊ type၊ bandwidth၊ service area၊ installation type (filter ပါ)။</li>
+          <li><b>All tasks</b> – Task စာရင်း အပြည့်အစုံ (filter ပါ)။</li>
+        </ul>
+        <div class="note">Workbook ထဲရှိ စုစုပေါင်းများသည် Excel formula များဖြစ်သဖြင့် ဖိုင်ထဲတွင် ကိန်းဂဏန်းပြောင်းလျှင် အလိုအလျောက် ပြန်တွက်ပေးပါမည်။</div>
+
+        <h3>၁၀။ Sheet မှ data ဖတ်ယူပုံ</h3>
+        <table>
+          <tbody>
+            <tr><td>Date (ရက်စွဲ)</td><td>Column A</td></tr>
+            <tr><td>Township code</td><td>အုပ်စုတစ်ခုစီ၏ အပေါ်ရှိ Column A ခေါင်းစီးတန်း (ဥပမာ R1 တွင် <code>NAY(1A1)</code>၊ R2 တွင် <code>1C1</code>)။ ခေါင်းစီးတန်း မပါသော အုပ်စုသည် အပေါ်ဘက် အနီးဆုံး code ကို ယူပါသည်။</td></tr>
+            <tr><td>Ticket / POI</td><td>Column C</td></tr>
+            <tr><td>Category</td><td>Column F</td></tr>
+            <tr><td>Box Name</td><td>Column M</td></tr>
+            <tr><td>Bandwidth / Service Area / Installation Type</td><td>Column I / J / K</td></tr>
+            <tr><td>CPE ID</td><td>Column O</td></tr>
+            <tr><td>Township</td><td>Column T</td></tr>
+            <tr><td>Showroom / Engineer</td><td>Column AI / AK</td></tr>
+            <tr><td>Region / City</td><td>Column AR / AS</td></tr>
+          </tbody>
+        </table>
+        <p>Column C တွင် task နံပါတ် မပါသော တန်းများ (ဥပမာ အလွတ် placeholder တန်းများ) ကို မရေတွက်ပါ။</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// Minimal XLSX writer: inline strings, numbers, formulas, styles, merges,
+// column widths, frozen panes and autofilters, zipped with STORE.
+(function (root) {
+  const enc = new TextEncoder();
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const colName = (n) => { let s = ''; n += 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const ref = (r, c) => colName(c) + (r + 1);
+
+  // Styles: index -> meaning (see cellXfs below)
+  const S = { text: 0, head: 1, cell: 2, num: 3, totText: 4, totNum: 5, title: 6, sub: 7, grpText: 8, grpNum: 9, kpiLabel: 10, kpiNum: 11, section: 12, poi: 13, muted: 14 };
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>
+<fonts count="7">
+<font><sz val="10"/><name val="Calibri"/></font>
+<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="10"/><name val="Calibri"/></font>
+<font><b/><sz val="16"/><color rgb="FF1F2937"/><name val="Calibri"/></font>
+<font><i/><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/></font>
+<font><b/><sz val="12"/><color rgb="FF1F2937"/><name val="Calibri"/></font>
+<font><b/><sz val="10"/><color rgb="FFB45309"/><name val="Calibri"/></font>
+</fonts>
+<fills count="6">
+<fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF1F4E79"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFDCE9F5"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/><bgColor indexed="64"/></patternFill></fill>
+</fills>
+<borders count="2">
+<border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border>
+</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="15">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="2" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="5" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  // A sheet: {name, rows: [[cell|null...]], cols: [widths], merges: ['A1:D1'], freeze: {row, col}, filter: 'A3:H40'}
+  // cell: {v, s, f} — v string|number, f formula (without '=')
+  function sheetXml(sh) {
+    const out = [];
+    out.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">');
+    if (sh.freeze) {
+      const tl = ref(sh.freeze.row, sh.freeze.col);
+      const pane = sh.freeze.row && sh.freeze.col ? 'bottomRight' : sh.freeze.row ? 'bottomLeft' : 'topRight';
+      out.push(`<sheetViews><sheetView workbookViewId="0"><pane${sh.freeze.col ? ` xSplit="${sh.freeze.col}"` : ''}${sh.freeze.row ? ` ySplit="${sh.freeze.row}"` : ''} topLeftCell="${tl}" activePane="${pane}" state="frozen"/></sheetView></sheetViews>`);
+    } else out.push('<sheetViews><sheetView workbookViewId="0"/></sheetViews>');
+    out.push('<sheetFormatPr defaultRowHeight="15"/>');
+    if (sh.cols && sh.cols.length) out.push('<cols>' + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>');
+    out.push('<sheetData>');
+    sh.rows.forEach((row, r) => {
+      if (!row) return;
+      const cells = [];
+      row.forEach((c, ci) => {
+        if (c == null) return;
+        const a = ref(r, ci), s = c.s ? ` s="${c.s}"` : '';
+        if (c.f) cells.push(`<c r="${a}"${s}><f>${esc(c.f)}</f>${typeof c.v === 'number' ? `<v>${c.v}</v>` : ''}</c>`);
+        else if (typeof c.v === 'number' && isFinite(c.v)) cells.push(`<c r="${a}"${s}><v>${c.v}</v></c>`);
+        else if (c.v == null || c.v === '') cells.push(`<c r="${a}"${s}/>`);
+        else cells.push(`<c r="${a}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(c.v)}</t></is></c>`);
+      });
+      out.push(`<row r="${r + 1}"${row.ht ? ` ht="${row.ht}" customHeight="1"` : ''}>${cells.join('')}</row>`);
+    });
+    out.push('</sheetData>');
+    if (sh.filter) out.push(`<autoFilter ref="${sh.filter}"/>`);
+    if (sh.merges && sh.merges.length) out.push(`<mergeCells count="${sh.merges.length}">` + sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join('') + '</mergeCells>');
+    out.push('<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>');
+    out.push('<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>');
+    out.push('</worksheet>');
+    return out.join('');
+  }
+
+  // CRC32 + ZIP (STORE)
+  const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const d = new Date();
+    const dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+    const dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    const parts = [], central = []; let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true);
+      lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true);
+      ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const csize = central.reduce((a, b) => a + b.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, csize, true); end.setUint32(16, offset, true);
+    const all = [...parts, ...central, new Uint8Array(end.buffer)];
+    const total = all.reduce((a, b) => a + b.length, 0);
+    const out = new Uint8Array(total); let p = 0;
+    for (const a of all) { out.set(a, p); p += a.length; }
+    return out;
+  }
+
+  function build(sheets) {
+    const safe = (n) => String(n).replace(/[\[\]\*\?\/\\:]/g, ' ').slice(0, 31);
+    const files = [
+      { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+      { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${esc(safe(s.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${(() => { const dn = sheets.map((s, i) => s.filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(safe(s.name)).replace(/'/g, "''")}'!${s.filter.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '').join(''); return dn ? `<definedNames>${dn}</definedNames>` : ''; })()}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+      { name: 'xl/styles.xml', data: stylesXml },
+      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) })),
+    ];
+    return zip(files);
+  }
+
+  const api = { build, S, ref, colName };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.bpXlsx = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// Builds the Box-Ops Excel report's sheets from one region's task rows.
+(function (root) {
+  function buildReport(X, tasks, meta) {
+    const S = X.S, ref = X.ref, col = X.colName;
+    const cpeType = (t) => {
+      const v = String((t && t['CPE ID']) ?? '').trim();
+      const m = /^[A-Za-z]+/.exec(v);
+      if (t && t['Type'] === 'POI') return /G2 Net/i.test(String(t['Service Area'] || '')) ? '2G' : '5G';
+      if (m && /\d/.test(v)) return m[0].toUpperCase();
+      return 'No CPE';
+    };
+    const typeRank = (k) => (k === '5G' ? 1 : k === '2G' ? 2 : 0);
+    const uniq = (a) => [...new Set(a.filter((x) => x != null && x !== ''))];
+    const byKey = (rows, f) => { const m = new Map(); for (const r of rows) { const k = f(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
+    const counts = {};
+    for (const t of tasks) { const ty = cpeType(t); counts[ty] = (counts[ty] || 0) + 1; }
+    const types = Object.keys(counts).filter((k) => k !== 'No CPE').sort((a, b) => typeRank(a) - typeRank(b) || counts[b] - counts[a] || a.localeCompare(b));
+    const c = (v, s) => ({ v, s });
+    const f = (formula, v, s) => ({ f: formula, v, s });
+    const sr = (t) => t['Showroom'] || '(blank)';
+    const eng = (t) => t['Engineer'] || '(no engineer)';
+    const isTicket = (t) => t['Type'] !== 'POI';
+
+    // ---------- Sheet 1: Summary ----------
+    const sum = [];
+    const nCols = 6 + types.length + 2;
+    const showrooms = [...byKey(tasks, sr)].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    sum[0] = [c(`Box-Ops Daily report — ${meta.region}`, S.title)]; sum[0].ht = 24;
+    sum[1] = [c(`Sheet tab: ${meta.tab || '—'}   ·   Schedule date: ${meta.date || '—'}   ·   Generated: ${meta.generated}`, S.sub)];
+    if (meta.url) sum[2] = [c(`Source: ${meta.url}`, S.sub)];
+    // Key figures (filled after the showroom table so they can point at its total row)
+    sum[4] = [c('Key figures', S.section)];
+    const kLabels = ['Tasks', 'Tickets', 'POI', 'Engineers', 'Groups', 'Showrooms', 'CPE Total', 'No CPE'];
+    sum[5] = kLabels.map((l) => c(l, S.kpiLabel));
+    // Showroom table
+    const tTop = 8;
+    sum[tTop - 1] = [c('Summary by showroom', S.section)];
+    const head = ['Showroom', 'Tasks', 'Tickets', 'POI', 'Engineers', 'Groups', ...types, 'CPE Total', 'No CPE'];
+    sum[tTop] = head.map((h) => c(h, S.head)); sum[tTop].ht = 20;
+    const firstType = 6, cpeTotCol = 6 + types.length, noCpeCol = cpeTotCol + 1;
+    showrooms.forEach(([name, rows], i) => {
+      const r = tTop + 1 + i;
+      const row = [c(name, S.cell)];
+      const tk = rows.filter(isTicket).length, poi = rows.length - tk;
+      row[2] = c(tk, S.num); row[3] = c(poi, S.num);
+      row[1] = f(`${ref(r, 2)}+${ref(r, 3)}`, rows.length, S.num);
+      row[4] = c(uniq(rows.map(eng)).length, S.num);
+      row[5] = c(uniq(rows.map((t) => t['Group'])).length, S.num);
+      types.forEach((ty, j) => { row[firstType + j] = c(rows.filter((t) => cpeType(t) === ty).length, S.num); });
+      const cpeTot = rows.filter((t) => cpeType(t) !== 'No CPE').length;
+      row[cpeTotCol] = types.length ? f(`SUM(${ref(r, firstType)}:${ref(r, cpeTotCol - 1)})`, cpeTot, S.grpNum) : c(0, S.grpNum);
+      row[noCpeCol] = c(rows.length - cpeTot, S.num);
+      sum[r] = row;
+    });
+    const tFirst = tTop + 1, tLast = tTop + showrooms.length, totR = tLast + 1;
+    const tot = [c('Total', S.totText)];
+    for (let ci = 1; ci < head.length; ci++) {
+      if (ci === 4) { tot[ci] = c(uniq(tasks.map(eng)).length, S.totNum); continue; }
+      const vals = showrooms.map(([, rows]) => rows);
+      const val = ci === 1 ? tasks.length : ci === 2 ? tasks.filter(isTicket).length : ci === 3 ? tasks.filter((t) => !isTicket(t)).length
+        : ci === 5 ? uniq(tasks.map((t) => t['Group'])).length
+        : ci === cpeTotCol ? tasks.filter((t) => cpeType(t) !== 'No CPE').length
+        : ci === noCpeCol ? (counts['No CPE'] || 0) : (counts[types[ci - firstType]] || 0);
+      void vals;
+      tot[ci] = f(`SUM(${ref(tFirst, ci)}:${ref(tLast, ci)})`, val, S.totNum);
+    }
+    sum[totR] = tot;
+    // Key figure values point at the total row
+    sum[6] = [
+      f(ref(totR, 1), tasks.length, S.kpiNum), f(ref(totR, 2), tasks.filter(isTicket).length, S.kpiNum), f(ref(totR, 3), tasks.filter((t) => !isTicket(t)).length, S.kpiNum),
+      c(uniq(tasks.map(eng)).length, S.kpiNum), f(ref(totR, 5), uniq(tasks.map((t) => t['Group'])).length, S.kpiNum), f(`COUNTA(${ref(tFirst, 0)}:${ref(tLast, 0)})`, showrooms.length, S.kpiNum),
+      f(ref(totR, cpeTotCol), tasks.length - (counts['No CPE'] || 0), S.kpiNum), f(ref(totR, noCpeCol), counts['No CPE'] || 0, S.kpiNum),
+    ];
+    sum[6].ht = 22;
+    // Region table
+    const rTop = totR + 3;
+    sum[rTop - 1] = [c('Summary by region', S.section)];
+    sum[rTop] = ['Region', 'Tasks', 'Tickets', 'POI', 'Engineers', 'Showrooms'].map((h) => c(h, S.head));
+    const regions = [...byKey(tasks, (t) => t['Region'] || '(blank)')].sort((a, b) => a[0].localeCompare(b[0]));
+    regions.forEach(([name, rows], i) => {
+      const r = rTop + 1 + i;
+      const tk = rows.filter(isTicket).length;
+      sum[r] = [c(name, S.cell), f(`${ref(r, 2)}+${ref(r, 3)}`, rows.length, S.num), c(tk, S.num), c(rows.length - tk, S.num), c(uniq(rows.map(eng)).length, S.num), c(uniq(rows.map(sr)).length, S.num)];
+    });
+    const rTot = rTop + regions.length + 1;
+    sum[rTot] = [c('Total', S.totText), ...[1, 2, 3].map((ci) => f(`SUM(${ref(rTop + 1, ci)}:${ref(rTot - 1, ci)})`, ci === 1 ? tasks.length : ci === 2 ? tasks.filter(isTicket).length : tasks.filter((t) => !isTicket(t)).length, S.totNum)), c(uniq(tasks.map(eng)).length, S.totNum), c(uniq(tasks.map(sr)).length, S.totNum)];
+    const sumSheet = { name: 'Summary', rows: sum, cols: [16, ...Array(Math.max(nCols - 1, 7)).fill(10.5)], merges: [`A1:${col(nCols - 1)}1`, `A2:${col(nCols - 1)}2`, `A3:${col(nCols - 1)}3`] };
+
+    // ---------- Sheet 2: By engineer (showroom subtotals) ----------
+    const eh = ['Showroom', 'Engineer', 'Township Code', 'Region', 'Tasks', 'Tickets', 'POI', ...types, 'CPE Total', 'No CPE'];
+    const eFirstType = 7, eCpeTot = 7 + types.length, eNo = eCpeTot + 1;
+    const er = [];
+    er[0] = [c(`Engineers by showroom — ${meta.region} · ${meta.tab || ''}`, S.title)]; er[0].ht = 22;
+    er[1] = [c('Each showroom has a subtotal row; the grand total at the bottom uses SUBTOTAL so it ignores them.', S.sub)];
+    er[3] = eh.map((h) => c(h, S.head)); er[3].ht = 20;
+    let r = 4; const dataStart = 4;
+    for (const [name, rows] of showrooms) {
+      const engs = [...byKey(rows, eng)].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+      const start = r;
+      for (const [en, er2] of engs) {
+        const tk = er2.filter(isTicket).length;
+        const row = [c(name, S.cell), c(en, S.cell), c(uniq(er2.map((t) => t['Township Code'])).join(', '), S.cell), c(uniq(er2.map((t) => t['Region'])).join(', '), S.cell)];
+        row[5] = c(tk, S.num); row[6] = c(er2.length - tk, S.num);
+        row[4] = f(`${ref(r, 5)}+${ref(r, 6)}`, er2.length, S.num);
+        types.forEach((ty, j) => { row[eFirstType + j] = c(er2.filter((t) => cpeType(t) === ty).length, S.num); });
+        const ct = er2.filter((t) => cpeType(t) !== 'No CPE').length;
+        row[eCpeTot] = types.length ? f(`SUM(${ref(r, eFirstType)}:${ref(r, eCpeTot - 1)})`, ct, S.grpNum) : c(0, S.grpNum);
+        row[eNo] = c(er2.length - ct, S.num);
+        er[r++] = row;
+      }
+      const end = r - 1;
+      const st = [c(`${name} total`, S.grpText), c(`${engs.length} engineers`, S.grpText), c('', S.grpText), c('', S.grpText)];
+      for (let ci = 4; ci < eh.length; ci++) {
+        const val = ci === 4 ? rows.length : ci === 5 ? rows.filter(isTicket).length : ci === 6 ? rows.filter((t) => !isTicket(t)).length
+          : ci === eCpeTot ? rows.filter((t) => cpeType(t) !== 'No CPE').length
+          : ci === eNo ? rows.filter((t) => cpeType(t) === 'No CPE').length
+          : rows.filter((t) => cpeType(t) === types[ci - eFirstType]).length;
+        st[ci] = f(`SUBTOTAL(9,${ref(start, ci)}:${ref(end, ci)})`, val, S.grpNum);
+      }
+      er[r++] = st;
+    }
+    const gt = [c('Grand total', S.totText), c(`${uniq(tasks.map(eng)).length} engineers`, S.totText), c('', S.totText), c('', S.totText)];
+    for (let ci = 4; ci < eh.length; ci++) {
+      const val = ci === 4 ? tasks.length : ci === 5 ? tasks.filter(isTicket).length : ci === 6 ? tasks.filter((t) => !isTicket(t)).length
+        : ci === eCpeTot ? tasks.length - (counts['No CPE'] || 0) : ci === eNo ? (counts['No CPE'] || 0) : (counts[types[ci - eFirstType]] || 0);
+      gt[ci] = f(`SUBTOTAL(9,${ref(dataStart, ci)}:${ref(r - 1, ci)})`, val, S.totNum);
+    }
+    er[r] = gt;
+    const engSheet = { name: 'By engineer', rows: er, cols: [12, 24, 18, 10, 8, 8, 8, ...types.map(() => 7.5), 10, 9], freeze: { row: 4, col: 2 } };
+
+    // ---------- Sheet 3: CPE list ----------
+    const ch = ['Showroom', 'Engineer', 'Type', 'CPE ID', 'CPE Type', 'Bandwidth', 'Service Area', 'Installation Type', 'Ticket / POI', 'Township'];
+    const cl = [ch.map((h) => c(h, S.head))]; cl[0].ht = 20;
+    const sorted = [...tasks].sort((a, b) => sr(a).localeCompare(sr(b)) || eng(a).localeCompare(eng(b)) || (a['Type'] === 'POI') - (b['Type'] === 'POI'));
+    for (const t of sorted) {
+      cl.push([c(sr(t), S.cell), c(eng(t), S.cell), c(t['Type'], t['Type'] === 'POI' ? S.poi : S.cell), c((/^[A-Za-z]+/.test(String(t['CPE ID'] || '').trim()) && /\d/.test(String(t['CPE ID'] || ''))) ? t['CPE ID'] : (cpeType(t) === 'No CPE' ? 'No CPE ID' : cpeType(t)), (/^[A-Za-z]+/.test(String(t['CPE ID'] || '').trim()) && /\d/.test(String(t['CPE ID'] || ''))) ? S.cell : S.muted), c(cpeType(t), S.cell),
+        c(t['Bandwidth'] || '', S.cell), c(t['Service Area'] || '', S.cell), c(t['Installation Type'] || '', S.cell), c(t['Ticket / POI'] || '', S.cell), c(t['Township'] || '', S.cell)]);
+    }
+    const cpeSheet = { name: 'CPE list', rows: cl, cols: [11, 24, 8, 14, 9, 26, 30, 16, 22, 18], freeze: { row: 1, col: 2 }, filter: `A1:${col(ch.length - 1)}${cl.length}` };
+
+    // ---------- Sheet 4: All tasks ----------
+    const th = ['Group', 'Date', 'Township Code', 'Township', 'Region', 'City', 'CPE ID', 'Ticket / POI', 'Type', 'Bandwidth', 'Service Area', 'Installation Type', 'Showroom', 'Engineer'];
+    const tr = [th.map((h) => c(h, S.head))]; tr[0].ht = 20;
+    for (const t of tasks) tr.push(th.map((h) => c(t[h] ?? '', h === 'Type' && t[h] === 'POI' ? S.poi : S.cell)));
+    const taskSheet = { name: 'All tasks', rows: tr, cols: [8, 12, 16, 18, 8, 9, 13, 22, 7, 26, 30, 16, 10, 22], freeze: { row: 1, col: 0 }, filter: `A1:${col(th.length - 1)}${tr.length}` };
+
+    return [sumSheet, engSheet, cpeSheet, taskSheet];
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = buildReport;
+  else root.bpBuildReport = buildReport;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// Small SHA-256 (hex) for checking the report password without storing it.
+(function (root) {
+  function sha256(str) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const bytes = new TextEncoder().encode(str);
+    const l = bytes.length, bitLen = l * 8;
+    const n = ((l + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(n - 4, bitLen >>> 0); dv.setUint32(n - 8, Math.floor(bitLen / 0x100000000));
+    let h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const w = new Uint32Array(64);
+    const r = (x, k) => (x >>> k) | (x << (32 - k));
+    for (let o = 0; o < n; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i++) {
+        const S1 = r(e, 6) ^ r(e, 11) ^ r(e, 25), ch = (e & f) ^ (~e & g);
+        const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+        const S0 = r(a, 2) ^ r(a, 13) ^ r(a, 22), mj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + mj) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h = [h[0] + a, h[1] + b, h[2] + c, h[3] + d, h[4] + e, h[5] + f, h[6] + g, h[7] + hh].map((x) => x >>> 0);
+    }
+    return h.map((x) => x.toString(16).padStart(8, '0')).join('');
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = sha256;
+  else root.bpSha256 = sha256;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+let DATA = [];
+const DEFAULTS = {
+  R1: { tab: 'Next Day', url: 'https://docs.google.com/spreadsheets/d/10uGUD6TCxBlPnIBOm29ZUzWqUh6IPEXs3J2Frd9DjCk/edit?gid=1385420134#gid=1385420134' },
+  R2: { tab: 'Next Day', url: 'https://docs.google.com/spreadsheets/d/1JddefnwWRcWfMiu7zUVPS7s7D6jMlW1dtzabe9M2ZgA/edit?gid=2106919050#gid=2106919050' },
+};
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (n) => Number(n).toLocaleString('en-US');
+const uniq = (a) => [...new Set(a.filter((x) => x != null && x !== ''))];
+const groupBy = (rows, f) => { const m = new Map(); for (const r of rows) { const k = f(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
+// CPE type: every POI is 2G (Service Area has "G2 Net") or 5G; a ticket counts by the letters at the start of its CPE ID, or No CPE when it has none.
+const cpeType = (t) => {
+  const v = String((t && t['CPE ID']) ?? '').trim(); const m = /^[A-Za-z]+/.exec(v);
+  if (t && t['Type'] === 'POI') return /G2 Net/i.test(String(t['Service Area'] || '')) ? '2G' : '5G';
+  if (m && /\d/.test(v)) return m[0].toUpperCase();
+  return 'No CPE';
+};
+const typeRank = (k) => (k === '5G' ? 1 : k === '2G' ? 2 : 0);
+const sr = (t) => t['Showroom'] || '(blank)';
+const eng = (t) => t['Engineer'] || '(no engineer)';
+const isPOI = (t) => t['Type'] === 'POI';
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
+const state = { sheet: 'R1', showroom: '', region: '', q: '', engineer: '', collapsed: new Set() };
+const rows = () => DATA.filter((t) => (t['Sheet'] || 'R1') === state.sheet);
+const settings = () => ({ ...DEFAULTS[state.sheet], ...(store.get('boxopls-sheet-' + state.sheet) || {}) });
+
+function cpeTypes(tasks) {
+  const c = {};
+  for (const t of tasks) { const k = cpeType(t); c[k] = (c[k] || 0) + 1; }
+  const types = Object.keys(c).filter((k) => k !== 'No CPE').sort((a, b) => typeRank(a) - typeRank(b) || c[b] - c[a] || a.localeCompare(b));
+  return { counts: c, cols: [...types.map((k) => ({ key: k, label: k })), { key: 'Total', label: 'Total', total: true }, { key: 'No CPE', label: 'No CPE' }] };
+}
+function cpeRow(tasks) {
+  const o = { 'No CPE': 0, Total: 0 };
+  for (const t of tasks) { const k = cpeType(t); o[k] = (o[k] || 0) + 1; if (k !== 'No CPE') o.Total += 1; }
+  return o;
+}
+
+function renderHeader() {
+  const t = rows(), s = settings();
+  const date = uniq(t.map((x) => x['Date'])).join(', ');
+  $('#k-date').textContent = date || '—';
+  $('#k-tasks').textContent = $('#k-tasks2').textContent = fmt(t.length);
+  $('#k-tickets').textContent = fmt(t.filter((x) => !isPOI(x)).length);
+  $('#k-poi').textContent = fmt(t.filter(isPOI).length);
+  $('#k-eng').textContent = fmt(uniq(t.map(eng)).length);
+  $('#k-groups2').textContent = fmt(uniq(t.map((x) => x['Group'])).length);
+  $('#k-sr2').textContent = fmt(uniq(t.map(sr)).length);
+  $('#tab-name').textContent = s.tab || date;
+  $('#empty-note').hidden = t.length > 0;
+  $('#empty-note').textContent = t.length ? '' : `No tasks for ${state.sheet} yet. Its sheet tab has no task rows.`;
+  $('#sheet-link').href = /^https:\/\//i.test(s.url || '') ? s.url : DEFAULTS[state.sheet].url;
+  $$('.seg [data-sheet]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sheet === state.sheet)));
+}
+
+function renderShowroom() {
+  const t = rows();
+  const { counts, cols } = cpeTypes(t);
+  const base = ['Showroom', 'Tasks', 'Tickets', 'POI', 'Engineers', 'Groups'];
+  const head = $('#sr-head'); head.replaceChildren();
+  const r1 = head.insertRow(), r2 = head.insertRow();
+  base.forEach((b, i) => { const th = el('th', i ? 'num' : '', b); th.rowSpan = 2; r1.append(th); });
+  const g = el('th', 'grp-h', 'CPE ID types'); g.colSpan = cols.length; r1.append(g);
+  cols.forEach((c, i) => r2.append(el('th', 'num' + (i === 0 ? ' sep' : '') + (c.total ? ' tot' : ''), c.label)));
+  const body = $('#sr-body'); body.replaceChildren();
+  const list = [...groupBy(t, sr)].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  for (const [name, rs] of list) {
+    const tr = body.insertRow(); if (state.showroom === name) tr.className = 'on';
+    const cr = cpeRow(rs);
+    const vals = [name, rs.length, rs.filter((x) => !isPOI(x)).length, rs.filter(isPOI).length, uniq(rs.map(eng)).length, uniq(rs.map((x) => x['Group'])).length];
+    vals.forEach((v, i) => tr.append(el('td', i ? 'num' : '', i ? fmt(v) : v)));
+    cols.forEach((c, i) => { const v = cr[c.key] || 0; tr.append(el('td', 'num' + (v ? '' : ' zero') + (i === 0 ? ' sep' : '') + (c.total ? ' tot' : ''), v ? fmt(v) : '·')); });
+    tr.addEventListener('click', () => { state.showroom = state.showroom === name ? '' : name; state.engineer = ''; renderAll(); });
+  }
+  const foot = $('#sr-foot'); foot.replaceChildren();
+  const fr = foot.insertRow();
+  [ 'Total', t.length, t.filter((x) => !isPOI(x)).length, t.filter(isPOI).length, uniq(t.map(eng)).length, uniq(t.map((x) => x['Group'])).length ]
+    .forEach((v, i) => fr.append(el('td', i ? 'num' : '', i ? fmt(v) : v)));
+  const all = cpeRow(t);
+  cols.forEach((c, i) => fr.append(el('td', 'num' + (i === 0 ? ' sep' : '') + (c.total ? ' tot' : ''), fmt(all[c.key] || 0))));
+  void counts;
+}
+
+function renderSelects() {
+  const t = rows();
+  const srs = [...groupBy(t, sr)].sort((a, b) => b[1].length - a[1].length).map(([k]) => k);
+  $$('.sel-showroom').forEach((sel) => {
+    sel.replaceChildren(new Option('All showrooms', ''), ...srs.map((s) => new Option(s, s)));
+    sel.value = state.showroom;
+  });
+  const regs = uniq(t.map((x) => x['Region'])).sort();
+  const rs = $('#sel-region');
+  rs.replaceChildren(new Option('All regions', ''), ...regs.map((r) => new Option(r, r)));
+  rs.value = state.region;
+}
+
+function renderEngineers() {
+  const t = rows().filter((x) => !state.showroom || sr(x) === state.showroom);
+  const engs = [...groupBy(t, eng)].sort((a, b) => sr(a[1][0]).localeCompare(sr(b[1][0])) || b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  $('#eng-count').textContent = `${engs.length} engineers · ${fmt(t.filter((x) => !isPOI(x)).length)} tickets · ${fmt(t.filter(isPOI).length)} POI`;
+  const body = $('#eng-body'); body.replaceChildren();
+  for (const [name, rs] of engs) {
+    const open = !state.collapsed.has(name);
+    const hr = body.insertRow(); hr.className = 'eh' + (state.engineer === name ? ' on' : ''); hr.tabIndex = 0; hr.setAttribute('aria-expanded', String(open));
+    const hc = hr.insertCell(); hc.colSpan = 5;
+    hc.append(el('span', 'eh-arrow', open ? '▾' : '▸'), el('span', 'eh-name', name),
+      el('span', 'eh-meta', `${uniq(rs.map((x) => x['Township Code'])).join(', ')} · ${uniq(rs.map(sr)).join(', ')} · ${uniq(rs.map((x) => x['Region'])).join(', ')}`));
+    const stats = el('span', 'eh-stats');
+    stats.append(el('span', 'tag', `${rs.filter((x) => !isPOI(x)).length} Tickets`), el('span', 'tag poi', `${rs.filter(isPOI).length} POI`));
+    for (const [ty, n] of [...groupBy(rs, (x) => cpeType(x))].map(([k, v]) => [k, v.length]).sort((a, b) => b[1] - a[1])) stats.append(el('span', 'tag', `${ty} ${n}`));
+    hc.append(stats);
+    const b = el('button', 'btn', state.engineer === name ? 'Show all tasks' : 'Task list');
+    b.type = 'button'; b.style.cssText = 'margin-left:8px;padding:0 8px;font-size:11px';
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); state.engineer = state.engineer === name ? '' : name; renderAll(); if (state.engineer) $('#task-list').scrollIntoView({ behavior: 'smooth' }); });
+    hc.append(b);
+    const toggle = () => { if (state.collapsed.has(name)) state.collapsed.delete(name); else state.collapsed.add(name); renderEngineers(); };
+    hr.addEventListener('click', toggle);
+    hr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+    if (!open) continue;
+    for (const x of [...rs].sort((a, b) => isPOI(a) - isPOI(b))) {
+      const tr = body.insertRow();
+      const c0 = tr.insertCell(); c0.className = 'ind'; c0.append(el('span', 'tag' + (isPOI(x) ? ' poi' : ''), x['Type']));
+      tr.insertCell().append(el('span', (/^[A-Za-z]+/.test(String(x['CPE ID'] || '').trim()) && /\d/.test(String(x['CPE ID'] || ''))) ? 'cpe-id' : 'muted', (/^[A-Za-z]+/.test(String(x['CPE ID'] || '').trim()) && /\d/.test(String(x['CPE ID'] || ''))) ? x['CPE ID'] : (cpeType(x) === 'No CPE' ? 'No CPE ID' : cpeType(x))));
+      for (const f of ['Bandwidth', 'Service Area', 'Installation Type']) { const td = tr.insertCell(); td.textContent = x[f] || '—'; if (!x[f]) td.className = 'muted'; }
+    }
+  }
+}
+
+function filtered() {
+  const cols = ['Date', 'Township Code', 'Township', 'Region', 'City', 'CPE ID', 'Ticket / POI', 'Bandwidth', 'Service Area', 'Installation Type', 'Showroom', 'Engineer'];
+  return rows().filter((t) => (!state.showroom || sr(t) === state.showroom) && (!state.region || t['Region'] === state.region)
+    && (!state.engineer || eng(t) === state.engineer) && (!state.q || cols.some((c) => String(t[c] ?? '').toLowerCase().includes(state.q))));
+}
+
+function renderTasks() {
+  const all = rows(), fr = filtered();
+  const g = uniq(fr.map((x) => x['Group'])).length;
+  $('#shown').textContent = fr.length === all.length ? `${fmt(fr.length)} tasks · ${fmt(g)} groups` : `Showing ${fmt(fr.length)} of ${fmt(all.length)} tasks · ${fmt(g)} groups`;
+  const body = $('#task-body'); body.replaceChildren();
+  if (!fr.length) { const td = body.insertRow().insertCell(); td.colSpan = 12; td.className = 'muted'; td.textContent = 'No tasks match these filters.'; return; }
+  for (const [, items] of groupBy(fr, (x) => x['Group'])) {
+    const f0 = items[0];
+    const gc = body.insertRow(); gc.className = 'grp';
+    const c = gc.insertCell(); c.colSpan = 12;
+    const nT = items.filter((x) => !isPOI(x)).length, nP = items.length - nT;
+    c.append(el('span', null, eng(f0)), el('span', 'gm', `${f0['Township Code'] || ''} · ${f0['Showroom'] || ''} · ${items.length} task${items.length === 1 ? '' : 's'} (${nT} ticket${nT === 1 ? '' : 's'}, ${nP} POI)`));
+    for (const t of items) {
+      const tr = body.insertRow();
+      for (const k of ['Date', 'Township Code', 'Township', 'Region', 'City']) tr.insertCell().textContent = t[k] || '';
+      const okId = (/^[A-Za-z]+/.test(String(t['CPE ID'] || '').trim()) && /\d/.test(String(t['CPE ID'] || ''))); const cp = tr.insertCell(); cp.textContent = okId ? t['CPE ID'] : (cpeType(t) === 'No CPE' ? (t['CPE ID'] || '—') : cpeType(t)); if (!okId) cp.className = 'muted';
+      const tk = tr.insertCell(); tk.append(document.createTextNode((t['Ticket / POI'] || '') + ' '), el('span', 'tag' + (isPOI(t) ? ' poi' : ''), t['Type']));
+      for (const k of ['Bandwidth', 'Service Area', 'Installation Type']) { const td = tr.insertCell(); td.textContent = t[k] || '—'; if (!t[k]) td.className = 'muted'; }
+      for (const k of ['Showroom', 'Engineer']) tr.insertCell().textContent = t[k] || '';
+    }
+  }
+}
+
+function renderAll() { renderHeader(); renderShowroom(); renderSelects(); renderEngineers(); renderTasks(); }
+
+// Events
+$$('.seg [data-sheet]').forEach((b) => b.addEventListener('click', () => {
+  if (state.sheet === b.dataset.sheet) return;
+  Object.assign(state, { sheet: b.dataset.sheet, showroom: '', region: '', q: '', engineer: '', collapsed: new Set() });
+  $('#q').value = ''; $('#edit-form').hidden = true; renderAll();
+}));
+$$('.sel-showroom').forEach((s) => s.addEventListener('change', () => { state.showroom = s.value; state.engineer = ''; renderAll(); }));
+$('#sel-region').addEventListener('change', (e) => { state.region = e.target.value; renderTasks(); });
+$('#q').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); renderTasks(); });
+$('#clear').addEventListener('click', () => { Object.assign(state, { showroom: '', region: '', q: '', engineer: '' }); $('#q').value = ''; renderAll(); });
+$('#expand-all').addEventListener('click', () => { state.collapsed.clear(); renderEngineers(); });
+$('#collapse-all').addEventListener('click', () => { rows().forEach((t) => state.collapsed.add(eng(t))); renderEngineers(); });
+$('#edit-btn').addEventListener('click', () => { const s = settings(); $('#in-tab').value = s.tab; $('#in-url').value = s.url; $('#edit-err').hidden = true; $('#edit-form').hidden = !$('#edit-form').hidden; });
+$('#edit-cancel').addEventListener('click', () => { $('#edit-form').hidden = true; });
+$('#edit-reset').addEventListener('click', () => { store.del('boxopls-sheet-' + state.sheet); $('#edit-form').hidden = true; renderHeader(); });
+$('#edit-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const url = $('#in-url').value.trim();
+  if (!/^https:\/\//i.test(url)) { $('#edit-err').hidden = false; return; }
+  store.set('boxopls-sheet-' + state.sheet, { tab: $('#in-tab').value.trim(), url });
+  $('#edit-form').hidden = true; renderHeader();
+});
+$$('.nav [data-page]').forEach((b) => b.addEventListener('click', () => {
+  $$('.nav [data-page]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('#page-portal').hidden = b.dataset.page !== 'portal';
+  $('#page-sched').hidden = b.dataset.page !== 'sched';
+  $('#page-manual').hidden = b.dataset.page !== 'manual';
+  if (b.dataset.page === 'sched') renderSched();
+}));
+$$('.seg [data-lang]').forEach((b) => b.addEventListener('click', () => {
+  $$('.seg [data-lang]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('#man-en').hidden = b.dataset.lang !== 'en';
+  $('#man-my').hidden = b.dataset.lang !== 'my';
+}));
+const REPORT_PW_HASH = '2f941c6bce92cc89b665ad471129cefedee3c095a758882ab3aa3dac9b6d889f';
+let reportUnlocked = false;
+$('#report-btn').addEventListener('click', () => {
+  if (reportUnlocked) { makeReport(); return; }
+  $('#report-msg').textContent = ''; $('#pw-wrong').hidden = true; $('#pw-form').hidden = false; $('#pw-in').value = ''; $('#pw-in').focus();
+});
+$('#pw-cancel').addEventListener('click', () => { $('#pw-form').hidden = true; });
+$('#pw-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ok = bpSha256($('#pw-in').value) === REPORT_PW_HASH;
+  $('#pw-in').value = '';
+  if (!ok) { $('#pw-wrong').hidden = false; return; }
+  reportUnlocked = true; $('#pw-form').hidden = true; makeReport();
+});
+function makeReport() {
+  const msg = $('#report-msg');
+  try {
+    const t = rows(), s = settings();
+    if (!t.length) { msg.className = 'err'; msg.textContent = 'No tasks to report for this region.'; return; }
+    const date = uniq(t.map((x) => x['Date'])).join(', ');
+    const d = new Date();
+    const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    const pad = (n) => String(n).padStart(2, '0');
+    const meta = { region: state.sheet, tab: s.tab || date, date, url: s.url, generated: `${pad(d.getDate())}-${mon}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}` };
+    const bytes = bpXlsx.build(bpBuildReport(bpXlsx, t, meta));
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Box-Ops Daily report ${state.sheet} ${date}.xlsx`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    msg.className = 'okmsg'; msg.textContent = 'Report downloaded.';
+  } catch (err) {
+    msg.className = 'err'; msg.textContent = 'The report could not be made.';
+  }
+}
+
+// ---------- Scheduling Summary ----------
+const RULES = { highAvg: 4.5, heavyEng: 6, lightEng: 2, highPoiPct: 40, repeatBox: 3 };
+let scScope = 'ALL';
+let scBy = 'region';
+const pct = (a, b) => (b ? (100 * a / b) : 0);
+const avg = (a, b) => (b ? a / b : null);
+const f1 = (v) => (v == null ? '—' : v.toFixed(1));
+function stats(rs) {
+  const tk = rs.filter((x) => !isPOI(x)).length, poi = rs.length - tk;
+  const engs = uniq(rs.map((x) => x['Engineer']));
+  return { tasks: rs.length, tk, poi, poiPct: pct(poi, rs.length), eng: engs.length,
+    avgTasks: avg(rs.length, engs.length), avgTk: avg(tk, engs.length), avgPoi: avg(poi, engs.length), tkPerPoi: avg(tk, poi) };
+}
+function flagsFor(st, rs) {
+  const out = [];
+  if (st.avgTasks != null && st.avgTasks > RULES.highAvg) out.push(['red', 'High load']);
+  if (st.poiPct >= RULES.highPoiPct) out.push(['amber', 'High POI %']);
+  const per = [...groupBy(rs.filter((x) => x['Engineer']), (x) => x['Engineer'])];
+  const heavy = per.filter(([, v]) => v.length >= RULES.heavyEng).length;
+  if (heavy) out.push(['red', `${heavy} eng. ${RULES.heavyEng}+ tasks`]);
+  const noEng = rs.filter((x) => !x['Engineer']).length;
+  if (noEng) out.push(['red', `${noEng} no engineer`]);
+  const noCpe = rs.filter((x) => cpeType(x) === 'No CPE').length;
+  if (noCpe) out.push(['blue', `${noCpe} ticket no CPE`]);
+  const rep = [...groupBy(rs.filter((x) => x['Box Name']), (x) => x['Box Name'])].filter(([, v]) => v.length >= RULES.repeatBox).length;
+  if (rep) out.push(['amber', `${rep} repeat box${rep > 1 ? 'es' : ''}`]);
+  const noBox = rs.filter((x) => !x['Box Name']).length;
+  if (noBox) out.push(['blue', `${noBox} no box`]);
+  return out;
+}
+const SC_HEAD = ['Name', 'Tasks', 'Tickets', 'POI', 'POI %', 'Engineers', 'Avg tasks / eng', 'Avg tickets / eng', 'Avg POI / eng', 'Tickets per POI', 'Attention'];
+function scRow(tb, label, rs, cls, labelCls, extra) {
+  const st = stats(rs);
+  const tr = tb.insertRow(); if (cls) tr.className = cls;
+  const c0 = tr.insertCell(); c0.textContent = label; if (labelCls) c0.className = labelCls;
+  if (extra) c0.append(el('span', 'muted', '  ' + extra));
+  [fmt(st.tasks), fmt(st.tk), fmt(st.poi), st.poiPct.toFixed(1) + '%', fmt(st.eng), f1(st.avgTasks), f1(st.avgTk), f1(st.avgPoi), f1(st.tkPerPoi)]
+    .forEach((v) => tr.append(el('td', 'num', v)));
+  const fc = tr.insertCell();
+  for (const [c, t] of flagsFor(st, rs)) fc.append(el('span', 'flag ' + c, t));
+  return st;
+}
+function renderSched() {
+  $$('.seg [data-scope]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.scope === scScope)));
+  const sheets = scScope === 'ALL' ? ['R1', 'R2'] : [scScope];
+  const all = DATA.filter((x) => sheets.includes(x['Sheet'] || 'R1'));
+  $$('.sc-head').forEach((h) => { h.replaceChildren(); const r = h.insertRow(); SC_HEAD.forEach((t, i) => r.append(el('th', i && i < 10 ? 'num' : '', t))); });
+  // tiles
+  const st = stats(all);
+  const tiles = $('#sc-tiles'); tiles.replaceChildren();
+  for (const [l, v] of [['Total tickets', fmt(st.tk)], ['Total POI', fmt(st.poi)], ['POI %', st.poiPct.toFixed(1) + '%'], ['Engineers', fmt(st.eng)], ['Avg tasks / engineer', f1(st.avgTasks)], ['Avg POI / engineer', f1(st.avgPoi)]]) {
+    const c = el('div', 'card tile'); c.append(el('div', 'l', l), el('div', 'n', v)); tiles.append(c);
+  }
+  // workload table (region / showroom / township)
+  $$('.seg [data-by]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.by === scBy)));
+  $('#sc-by-label').textContent = { region: 'region', sr: 'showroom (SR)', ts: 'township' }[scBy];
+  const byKey = { region: (x) => x['Region'] || '(blank)', sr, ts: (x) => x['Township'] || '(blank)' }[scBy];
+  const wb = $('#sc-by'); wb.replaceChildren();
+  for (const sh of sheets) {
+    const rs = all.filter((x) => (x['Sheet'] || 'R1') === sh);
+    const grp = [...groupBy(rs, byKey)];
+    grp.sort(scBy === 'region' ? (a, b) => a[0].localeCompare(b[0]) : (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    for (const [name, v] of grp) scRow(wb, name, v, '', 'lvl2', scBy === 'region' ? '' : sh);
+    scRow(wb, `${sh} total`, rs, 'sub');
+  }
+  if (sheets.length > 1) scRow(wb, 'Grand total (R1 + R2)', all, 'grand');
+  // category table
+  const cb = $('#sc-cat'); cb.replaceChildren();
+  const catRow = (label, rs, base, cls, labelCls) => {
+    const s2 = stats(rs), tr = cb.insertRow(); if (cls) tr.className = cls;
+    const c0 = tr.insertCell(); c0.textContent = label; if (labelCls) c0.className = labelCls;
+    [fmt(s2.tasks), fmt(s2.tk), fmt(s2.poi), s2.poiPct.toFixed(1) + '%', pct(rs.length, base.length).toFixed(1) + '%', fmt(s2.eng)].forEach((v) => tr.append(el('td', 'num', v)));
+  };
+  for (const sh of sheets) {
+    const rs = all.filter((x) => (x['Sheet'] || 'R1') === sh);
+    for (const [name, v] of [...groupBy(rs, (x) => x['Category'] || '(blank)')].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))) catRow(name, v, rs, '', 'lvl2');
+    catRow(`${sh} total`, rs, rs, 'sub');
+  }
+  if (sheets.length > 1) catRow('Grand total (R1 + R2)', all, all, 'grand');
+  // box table
+  const bxb = $('#sc-box'); bxb.replaceChildren();
+  const boxRow = (label, rs, cls, labelCls) => {
+    const boxed = rs.filter((x) => x['Box Name']);
+    const per = [...groupBy(boxed, (x) => (x['Sheet'] || 'R1') + '|' + x['Box Name'])];
+    const tr = bxb.insertRow(); if (cls) tr.className = cls;
+    const c0 = tr.insertCell(); c0.textContent = label; if (labelCls) c0.className = labelCls;
+    [fmt(rs.length), fmt(boxed.length), fmt(per.length), f1(avg(per.length, boxed.length)), f1(avg(boxed.length, per.length)), fmt(per.filter(([, v]) => v.length >= 2).length), fmt(rs.length - boxed.length)]
+      .forEach((v) => tr.append(el('td', 'num', v)));
+  };
+  for (const sh of sheets) {
+    const rs = all.filter((x) => (x['Sheet'] || 'R1') === sh);
+    for (const [reg, v] of [...groupBy(rs, (x) => x['Region'] || '(blank)')].sort((a, b) => a[0].localeCompare(b[0]))) boxRow(reg, v, '', 'lvl2');
+    boxRow(`${sh} total`, rs, 'sub');
+  }
+  if (sheets.length > 1) boxRow('Grand total (R1 + R2)', all, 'grand');
+  const multi = [...groupBy(all.filter((x) => x['Box Name']), (x) => (x['Sheet'] || 'R1') + '|' + x['Box Name'])].filter(([, v]) => v.length >= 2)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  // attention list
+  $('#sc-rules').textContent = `Flags: High load = more than ${RULES.highAvg} tasks per engineer on average · ${RULES.heavyEng}+ tasks for one engineer · Light load = ${RULES.lightEng} or fewer tasks · High POI % = ${RULES.highPoiPct}% or more of tasks are POI · Repeat box = ${RULES.repeatBox}+ tasks on one box · tasks with no box name · tickets with no CPE ID · tasks with no engineer.`;
+  const box = $('#sc-att'); box.replaceChildren();
+  const groups = [];
+  const engList = [...groupBy(all.filter((x) => x['Engineer']), (x) => (x['Sheet'] || 'R1') + '|' + x['Engineer'])].map(([k, v]) => ({ sheet: k.split('|')[0], name: v[0]['Engineer'], sr: uniq(v.map(sr)).join(', '), n: v.length, tk: v.filter((x) => !isPOI(x)).length, poi: v.filter(isPOI).length }));
+  const heavy = engList.filter((e) => e.n >= RULES.heavyEng).sort((a, b) => b.n - a.n);
+  if (heavy.length) groups.push(['red', `Engineers with ${RULES.heavyEng}+ tasks (${heavy.length})`, heavy.map((e) => `${e.name} – ${e.n} tasks (${e.tk} tickets, ${e.poi} POI) · ${e.sr} · ${e.sheet}`)]);
+  const light = engList.filter((e) => e.n <= RULES.lightEng).sort((a, b) => a.n - b.n);
+  if (light.length) groups.push(['blue', `Engineers with light load, ${RULES.lightEng} or fewer tasks (${light.length})`, light.map((e) => `${e.name} – ${e.n} task${e.n === 1 ? '' : 's'} · ${e.sr} · ${e.sheet}`)]);
+  const areaFlags = (key, label) => {
+    const hi = [], poi = [];
+    for (const sh of sheets) for (const [name, v] of groupBy(all.filter((x) => (x['Sheet'] || 'R1') === sh), key)) {
+      const s2 = stats(v);
+      if (s2.avgTasks != null && s2.avgTasks > RULES.highAvg) hi.push(`${name} (${sh}) – ${f1(s2.avgTasks)} tasks per engineer (${s2.tasks} tasks, ${s2.eng} engineers)`);
+      if (s2.poiPct >= RULES.highPoiPct) poi.push(`${name} (${sh}) – ${s2.poiPct.toFixed(0)}% POI (${s2.poi} of ${s2.tasks})`);
+    }
+    if (hi.length) groups.push(['red', `${label} with high load (${hi.length})`, hi]);
+    if (poi.length) groups.push(['amber', `${label} with high POI % (${poi.length})`, poi]);
+  };
+  areaFlags(sr, 'Showrooms');
+  areaFlags((x) => x['Township'] || '(blank)', 'Townships');
+  const noCpe = all.filter((x) => cpeType(x) === 'No CPE');
+  if (noCpe.length) groups.push(['blue', `Tickets with no CPE ID (${noCpe.length})`, noCpe.map((x) => `${x['Ticket / POI']} – ${x['Engineer'] || '(no engineer)'} · ${sr(x)} · ${x['Sheet']}`)]);
+  const repBoxes = multi.filter(([, v]) => v.length >= RULES.repeatBox);
+  if (repBoxes.length) groups.push(['amber', `Repeat box – ${RULES.repeatBox}+ tasks on one box, possible box problem (${repBoxes.length})`, repBoxes.map(([, v]) => `${v[0]['Box Name']} – ${v.length} tasks (${v.filter((x) => !isPOI(x)).length} tickets, ${v.filter(isPOI).length} POI) · ${uniq(v.map((x) => x['Township'])).join(', ')} · ${v[0]['Sheet']}`)]);
+  const noBox = all.filter((x) => !x['Box Name']);
+  if (noBox.length) groups.push(['blue', `Tasks with no box name (${noBox.length})`, noBox.map((x) => `${x['Ticket / POI']} (${x['Type']}) – ${x['Engineer'] || '(no engineer)'} · ${sr(x)} · ${x['Sheet']}`)]);
+  const noEng = all.filter((x) => !x['Engineer']);
+  if (noEng.length) groups.push(['red', `Tasks with no engineer (${noEng.length})`, noEng.map((x) => `${x['Ticket / POI']} · ${sr(x)} · ${x['Sheet']}`)]);
+  if (!groups.length) { box.append(el('p', 'att-none', 'Nothing needs attention.')); return; }
+  for (const [c, title, items] of groups) {
+    const g = el('details', 'att-group');
+    const h = el('summary'); h.append(el('span', 'flag ' + c, '!'), document.createTextNode(' ' + title)); g.append(h);
+    const ul = el('ul'); for (const it of items) ul.append(el('li', null, it)); g.append(ul);
+    box.append(g);
+  }
+}
+$$('.seg [data-scope]').forEach((b) => b.addEventListener('click', () => { scScope = b.dataset.scope; renderSched(); }));
+$$('.seg [data-by]').forEach((b) => b.addEventListener('click', () => { scBy = b.dataset.by; renderSched(); }));
+
+// ---------- Data from Supabase ----------
+const CFG = window.BOXOPS_CONFIG || {};
+const API = String(CFG.SUPABASE_URL || '').replace(/\/+$/, '');
+const KEY = CFG.SUPABASE_ANON_KEY || '';
+const hdrs = () => {
+  const h = { apikey: KEY };
+  if (/^ey/.test(KEY)) h.Authorization = 'Bearer ' + KEY; // older anon keys are JWTs
+  return h;
+};
+const FIELD = { group_id: 'Group', sched_date: 'Date', township_code: 'Township Code', township: 'Township', region: 'Region', city: 'City',
+  cpe_id: 'CPE ID', task_no: 'Ticket / POI', task_type: 'Type', showroom: 'Showroom', engineer: 'Engineer', bandwidth: 'Bandwidth',
+  service_area: 'Service Area', installation_type: 'Installation Type', category: 'Category', box_name: 'Box Name', sheet: 'Sheet', sheet_row: 'Sheet Row' };
+let lastSyncId = null;
+const ygn = (iso) => {
+  const d = new Date(iso);
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+  const g = (t) => (p.find((x) => x.type === t) || {}).value;
+  return `${g('day')}-${g('month')}-${g('year')} ${g('hour')}:${g('minute')}`;
+};
+function showError(msg) { const e = $('#load-err'); e.hidden = !msg; e.textContent = msg || ''; }
+function setStatus(text) { $('#sync-status').textContent = text; }
+
+async function fetchTasks() {
+  const cols = Object.keys(FIELD).join(',');
+  const out = []; const page = 1000;
+  for (let from = 0; ; from += page) {
+    const res = await fetch(`${API}/rest/v1/tasks?select=${cols}&order=sheet.asc,sheet_row.asc`, { headers: { ...hdrs(), Range: `${from}-${from + page - 1}`, 'Range-Unit': 'items' } });
+    if (!res.ok) throw new Error(`Couldn't read tasks from Supabase (${res.status}).`);
+    const rows = await res.json();
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out.map((r) => { const o = {}; for (const [k, v] of Object.entries(FIELD)) o[v] = r[k] == null ? '' : r[k]; return o; });
+}
+async function fetchLastSync() {
+  const res = await fetch(`${API}/rest/v1/sync_log?select=id,status,trigger,started_at,finished_at,r1_count,r2_count,message&order=started_at.desc&limit=5`, { headers: hdrs() });
+  if (!res.ok) throw new Error(`Couldn't read the sync log from Supabase (${res.status}).`);
+  const rows = await res.json();
+  return { lastOk: rows.find((r) => r.status === 'ok') || null, latest: rows[0] || null };
+}
+function syncText(info) {
+  const { lastOk, latest } = info;
+  let t = lastOk ? `Updated from Google Sheets at ${ygn(lastOk.finished_at)}` : 'Not synced yet';
+  if (latest && latest.status === 'error') t += ' · last try failed';
+  if (latest && latest.status === 'running') t = 'Reading Google Sheets…';
+  return t;
+}
+async function loadAll(force) {
+  if (!API || /YOUR-PROJECT-REF/.test(API) || !KEY || /YOUR-ANON/.test(KEY)) {
+    showError('This page is not set up yet: fill in SUPABASE_URL and SUPABASE_ANON_KEY at the top of index.html.');
+    setStatus(''); renderAll(); return;
+  }
+  try {
+    const info = await fetchLastSync();
+    const id = info.lastOk ? info.lastOk.id : 0;
+    if (force || id !== lastSyncId) {
+      DATA = await fetchTasks();
+      lastSyncId = id;
+      renderAll();
+    }
+    setStatus(syncText(info));
+    $('#foot-sync').textContent = info.lastOk ? `Last update: ${ygn(info.lastOk.finished_at)} (R1 ${info.lastOk.r1_count} tasks, R2 ${info.lastOk.r2_count} tasks).` : '';
+    showError('');
+  } catch (e) {
+    showError((e && e.message) || 'Couldn’t load the data.');
+    setStatus('');
+  }
+}
+
+$('#sync-btn').addEventListener('click', async () => {
+  const btn = $('#sync-btn');
+  btn.disabled = true; setStatus('Reading Google Sheets…');
+  try {
+    const res = await fetch(`${API}/functions/v1/sync-sheets`, { method: 'POST', headers: { ...hdrs(), 'Content-Type': 'application/json' }, body: JSON.stringify({ trigger: 'refresh' }) });
+    const out = await res.json().catch(() => ({}));
+    if (out.status === 'error') throw new Error('Refresh failed: ' + (out.message || res.status));
+    await loadAll(out.status === 'ok');
+    if (out.status === 'skipped' || out.status === 'busy') setStatus(out.message + ' · ' + $('#sync-status').textContent);
+  } catch (e) {
+    showError((e && e.message) || 'Refresh failed.');
+    await loadAll(false);
+  } finally { btn.disabled = false; }
+});
+
+renderAll();
+loadAll(true);
+setInterval(() => { if (!document.hidden) loadAll(false); }, Math.max(15, Number(CFG.CHECK_EVERY_SECONDS) || 60) * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAll(false); });
+</script>
+</body>
+</html>
